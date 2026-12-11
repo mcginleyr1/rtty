@@ -344,8 +344,8 @@ fn load(path: Option<&Path>, overrides: &Overrides) -> Result<Loaded, String> {
 }
 
 /// `Settings` as `loaded` says, for `launch`: the font once its families are known to be
-/// installed (with no `fallback`, an installed Nerd Font, `nerd_font`), and the shell
-/// integration's scripts written beside the socket.
+/// installed (with no `fallback`, an installed Nerd Font, `nerd_font`), and the directory for the
+/// shell integration's scripts, beside the socket.
 fn settings(loaded: Loaded, launch: Launch, cx: &App) -> Result<Settings, String> {
     let Loaded { config, theme, family, size } = loaded;
     let (notify_after, features) = (config.notify_after(), config.features(&launch.overrides));
@@ -362,9 +362,7 @@ fn settings(loaded: Loaded, launch: Launch, cx: &App) -> Result<Settings, String
     font.fallbacks = (!fallbacks.is_empty()).then(|| FontFallbacks::from_fonts(fallbacks));
     let dir = launch.socket.parent().expect("the socket is in its directory");
     let shell_integration = match config.shell_integration.unwrap_or_default() {
-        ShellIntegration::Auto => {
-            Some(shell::install(dir).map_err(|err| format!("{}: {err}", dir.display()))?)
-        }
+        ShellIntegration::Auto => Some(dir.join("shell")),
         ShellIntegration::None => None,
     };
     Ok(Settings {

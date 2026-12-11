@@ -1,13 +1,13 @@
 //! Shell integration that loads itself: rtty's zsh, bash and fish scripts (`shell/`), built in and
-//! written at startup into rtty's private directory, and the way each shell is started so that it
-//! reads them with no edit to the user's dotfiles. They mark prompts, command lines, output and
-//! command ends (OSC 133 A, B, C, D) and report the directory (OSC 7). Each script undoes its
-//! injection as it starts, so nothing of it reaches the shell's children.
+//! written into rtty's private directory before each login shell starts, and the way each shell is
+//! started so that it reads them with no edit to the user's dotfiles. They mark prompts, command
+//! lines, output and command ends (OSC 133 A, B, C, D) and report the directory (OSC 7). Each
+//! script undoes its injection as it starts, so nothing of it reaches the shell's children.
 
 use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use portable_pty::CommandBuilder;
 
@@ -17,10 +17,9 @@ const SCRIPTS: [(&str, &str); 3] = [
     ("fish/fish/vendor_conf.d/rtty.fish", include_str!("../shell/rtty.fish")),
 ];
 
-/// Writes the scripts into `dir/shell`, each through a rename, so a shell starting meanwhile (in
-/// another rtty sharing the directory) reads a whole one; the directory they are in.
-pub fn install(dir: &Path) -> io::Result<PathBuf> {
-    let dir = dir.join("shell");
+/// Writes the scripts into `dir`, each through a rename, so a shell starting meanwhile (in
+/// another rtty sharing the directory) reads a whole one.
+pub fn install(dir: &Path) -> io::Result<()> {
     for (path, script) in SCRIPTS {
         let path = dir.join(path);
         fs::create_dir_all(path.parent().expect("a script is in a directory"))?;
@@ -29,7 +28,7 @@ pub fn install(dir: &Path) -> io::Result<PathBuf> {
         fs::write(&partial, script)?;
         fs::rename(&partial, &path)?;
     }
-    Ok(dir)
+    Ok(())
 }
 
 /// Has the login shell `command` starts read the scripts `install` wrote to `dir`: zsh through a
@@ -70,6 +69,8 @@ pub fn inject(command: &mut CommandBuilder, dir: &Path) {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     /// Fake shells by name, each `/bin/sh` under that name, which `get_shell` takes as a shell.
@@ -94,18 +95,17 @@ mod tests {
 
     #[test]
     fn the_scripts_are_written_whole_where_each_shell_looks() {
-        let dir = std::env::temp_dir().join(format!("rtty-install-{}", std::process::id()));
-        let shell = install(&dir).unwrap();
-        assert_eq!(shell, dir.join("shell"));
+        let shell = std::env::temp_dir().join(format!("rtty-install-{}", std::process::id()));
+        install(&shell).unwrap();
         let zshenv = fs::read_to_string(shell.join("zsh/.zshenv")).unwrap();
         assert!(zshenv.contains("RTTY_ZDOTDIR") && zshenv.contains("133;C"));
         assert!(fs::read_to_string(shell.join("bash/rtty.bash")).unwrap().contains("PS0"));
         let fish = shell.join("fish/fish/vendor_conf.d/rtty.fish");
         assert!(fs::read_to_string(fish).unwrap().contains("fish_preexec"));
         // Again over the first, as a second rtty does, leaving no partial file behind.
-        install(&dir).unwrap();
+        install(&shell).unwrap();
         assert_eq!(fs::read_dir(shell.join("zsh")).unwrap().count(), 1);
-        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(shell).unwrap();
     }
 
     #[test]

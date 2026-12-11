@@ -11,9 +11,11 @@ report their directory at each prompt (OSC 7), with no edit to your dotfiles.
 
 ## How it loads
 
-The scripts (`shell/`) are built into rtty, which writes them at startup into its private
-directory, `$TMPDIR/rtty-<uid>/shell/`, so `cargo run` and the `.app` behave alike. A new pane's
-login shell loads them; a `-e` program and any other shell are left alone.
+The scripts (`shell/`) are built into rtty, which writes them into its private directory,
+`$TMPDIR/rtty-<uid>/shell/`, so `cargo run` and the `.app` behave alike. It writes them again
+before each login shell starts: macOS clears old files out of `$TMPDIR` each night, under a
+running rtty too, and a zsh that found no `.zshenv` of rtty's would read none of your startup
+files. A new pane's login shell loads them; a `-e` program and any other shell are left alone.
 
 - **zsh** starts with `ZDOTDIR` at rtty's directory, whose `.zshenv` puts your `ZDOTDIR` back (or
   unsets it) and reads your `.zshenv`; zsh goes on to read your `.zprofile`, `.zshrc` and `.zlogin`

@@ -113,9 +113,9 @@ enum Source {
 impl Pane {
     /// Runs `command` on a new `rows`×`cols` pty. With a `scheme`, color queries are answered
     /// from the program's first byte on (see `set_scheme`). A login shell loads the shell
-    /// integration `integration` holds (`shell::install`). With `graphics`, the program can show
-    /// images (kitty's graphics protocol) from its first byte on. The receiver yields the pane's
-    /// notices.
+    /// integration, written into `integration` first (`shell::install`). With `graphics`, the
+    /// program can show images (kitty's graphics protocol) from its first byte on. The receiver
+    /// yields the pane's notices.
     pub fn spawn(
         mut command: CommandBuilder,
         rows: u16,
@@ -137,6 +137,10 @@ impl Pane {
         }
         let login_shell = command.is_default_prog();
         if let Some(dir) = integration.filter(|_| login_shell) {
+            // For every shell, not once at startup: macOS clears old files out of $TMPDIR each
+            // night, under a running rtty too, and a zsh that finds no .zshenv of rtty's in its
+            // ZDOTDIR stays there and reads none of the user's startup files.
+            shell::install(dir)?;
             shell::inject(&mut command, dir);
         }
         // A child forked while another thread makes the process's first use of libnotify dies
@@ -942,12 +946,12 @@ mod tests {
     /// Real zsh and bash (macOS's 3.2, and Homebrew's where it is installed) as login shells, each
     /// with a home of its own whose startup files know nothing of rtty: they load the integration,
     /// still count as the pane's shell, mark prompts, command lines, output and ends, and leave
-    /// nothing of the integration in what their commands inherit.
+    /// nothing of the integration in what their commands inherit. Each starts with the scripts
+    /// gone, as macOS's nightly clearing of $TMPDIR leaves a running rtty.
     #[test]
     fn login_shells_load_the_integration_and_keep_it_to_themselves() {
         let id = std::process::id();
-        let integration = shell::install(&std::env::temp_dir().join(format!("rtty-int-{id}")));
-        let integration = integration.unwrap();
+        let integration = std::env::temp_dir().join(format!("rtty-int-{id}"));
         let homes = std::env::temp_dir().join(format!("rtty-homes-{id}"));
         let brew = Path::new("/opt/homebrew/bin/bash").exists().then_some("/opt/homebrew/bin/bash");
         for path in ["/bin/zsh", "/bin/bash"].into_iter().chain(brew) {
@@ -977,8 +981,8 @@ mod tests {
             let ends = |mark: &Mark| matches!(mark.kind, MarkKind::CommandEnd { exit: Some(0) });
             assert!(marks.iter().any(ends), "{path}: no end");
             drop(pane);
+            std::fs::remove_dir_all(&integration).unwrap();
         }
-        std::fs::remove_dir_all(integration.parent().unwrap()).unwrap();
         std::fs::remove_dir_all(homes).unwrap();
     }
 
@@ -988,8 +992,7 @@ mod tests {
     #[test]
     fn bash_marks_a_prompt_that_an_array_prompt_command_rebuilds() {
         let id = std::process::id();
-        let integration = shell::install(&std::env::temp_dir().join(format!("rtty-arr-{id}")));
-        let integration = integration.unwrap();
+        let integration = std::env::temp_dir().join(format!("rtty-arr-{id}"));
         let homes = std::env::temp_dir().join(format!("rtty-arr-homes-{id}"));
         let brew = Path::new("/opt/homebrew/bin/bash").exists().then_some("/opt/homebrew/bin/bash");
         for path in ["/bin/bash"].into_iter().chain(brew) {
@@ -1018,7 +1021,7 @@ mod tests {
             }
             drop(pane);
         }
-        std::fs::remove_dir_all(integration.parent().unwrap()).unwrap();
+        std::fs::remove_dir_all(integration).unwrap();
         std::fs::remove_dir_all(homes).unwrap();
     }
 

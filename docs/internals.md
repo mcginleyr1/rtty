@@ -62,9 +62,9 @@ terminal engine in `vt/`, holds the terminal state, and
   the selection's rules, prompts by `prompt.rs`'s marks, matches by the search's), and what each
   key asks of the view (search, copy, leave); independent of GPUI but for keystrokes, and unit
   tested. The view takes the keys no binding takes, after the search bar's.
-- `shell.rs` and `shell/` — the shell integration scripts, written into rtty's directory at
-  startup, and how a login shell is started to load them (`Pane::spawn`); unit tested, and with
-  real zsh and bash through a pty.
+- `shell.rs` and `shell/` — the shell integration scripts, written into rtty's directory before
+  each login shell starts, and how one is started to load them (`Pane::spawn`); unit tested, and
+  with real zsh and bash through a pty.
 - `prompt.rs` — what the shell's OSC 133 marks say, as cells by absolute row: where prompts start,
   the last command's output, a command's command line, and how many arrows a click on the command
   line is from the shell's cursor; a run of doubled marks counts once. Unit tested.
