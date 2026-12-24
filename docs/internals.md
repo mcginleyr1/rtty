@@ -1,13 +1,19 @@
 # Internals
 
-What each source file in `src/` does and how the files fit together, why GPUI is pinned to one
-release, the two patched dependencies, and the licences of what rtty builds on.
+What each source file in `src/` and `view/src/` does and how the files fit together, why GPUI is
+pinned to one release, the two patched dependencies, and the licences of what rtty builds on.
 
 ## How it works
 
 [GPUI](https://gpui.rs) (Zed's UI framework) draws rtty, [rtty-vt](../vt/README.md), our own
 terminal engine in `vt/`, holds the terminal state, and
-[portable-pty](https://crates.io/crates/portable-pty) opens the pty. rtty's own code is in `src/`:
+[portable-pty](https://crates.io/crates/portable-pty) opens the pty. rtty's own code is two crates:
+[rtty-view](../view/README.md) in `view/`, everything from a pane down, and rtty in `src/`, the app
+around it (windows, tabs, the menu bar, `rtty cli`, scripts), which depends on it by path. The actions a pane itself handles, `MoveFocus`, `ResizePane`,
+`ClosePane` and `LastPane` among them, are rtty-view's; what it needs of the app, it takes in
+`Settings` (`on_focused_output`).
+
+### The pane, `view/src/`
 
 - `pane.rs` — one terminal, self-contained: the child on a pty (portable-pty), the rtty-vt
   `Terminal` behind a mutex, and three threads. The reader feeds the pty's output to
@@ -68,8 +74,6 @@ terminal engine in `vt/`, holds the terminal state, and
 - `prompt.rs` — what the shell's OSC 133 marks say, as cells by absolute row: where prompts start,
   the last command's output, a command's command line, and how many arrows a click on the command
   line is from the shell's cursor; a run of doubled marks counts once. Unit tested.
-- `notify.rs` — the dock's attention and progress badge, and macOS notifications, which need an
-  app bundle.
 - `progress.rs` — what a program's OSC 9;4 and OSC 7501 reports say of its progress, and many
   panes' progress as one; unit tested.
 - `view.rs` — `PaneView`, the GPUI view of one pane. A foreground task drains the pane's channel
@@ -88,6 +92,26 @@ terminal engine in `vt/`, holds the terminal state, and
   closed pane or tab put back where it was, a divider dragged to a cell or moved by a resize, focus by direction and back to the last pane, a
   swap with the pane that way, zoom; and a tab mirroring tutti's split tree (`Layout::mirror`),
   keeping its own focus and zoom.
+- `scheme.rs` and `config.rs` — color schemes and the config file, whose key bindings come to
+  one action per chord (the defaults, `keys`, then `[bind]`) that `main.rs` binds in GPUI.
+  `main.rs` turns them into the `Settings` global every window and pane reads as it draws and
+  acts, and at a reload replaces it and the keymap whole.
+- `keys.rs` — GPUI keystrokes as rtty-vt's key events, which `rtty_vt::input` encodes (legacy
+  xterm, modifyOtherKeys, the kitty protocol; mouse reports in every encoding too), and what stays
+  rtty's: Cmd chords but a claimed one's (Cmd as kitty's super), and text, which goes through the
+  input handler; paste wrapping and dropped paths escaped for a shell, unit tested (the escaping
+  against sh and zsh themselves).
+
+`view/src/lib.rs` also holds `note`, which appends to the log once the app names one (`LOG`).
+
+An app may mark a `PaneView` as showing another party's program (`mark_foreign`; rtty marks none):
+its OSC 52 writes are dropped and its reads go no further, and of its links only http and https
+ones are followed, so a `Cmd+click` on a path opens nothing.
+
+### The app, `src/`
+
+- `notify.rs` — the dock's attention and progress badge, and macOS notifications, which need an
+  app bundle.
 - `session.rs` — the windows' layout as the next launch restores it (the layout's own split trees,
   serialized, and the tutti panes and sessions shown), read back checked and written whole; unit
   tested.
@@ -109,10 +133,6 @@ terminal engine in `vt/`, holds the terminal state, and
   and answered on GPUI's main thread) and `rtty cli`'s commands, both unit tested.
 - `ionmac.rs` — the one line rtty asks ionmac, the window manager, when a focus move finds no
   pane at a window's edge, and the 100 ms it waits for the answer; unit tested against a stand-in.
-- `scheme.rs` and `config.rs` — color schemes and the config file, whose key bindings come to
-  one action per chord (the defaults, `keys`, then `[bind]`) that `main.rs` binds in GPUI.
-  `main.rs` turns them into the `Settings` global every window and pane reads as it draws and
-  acts, and at a reload replaces it and the keymap whole.
 - `app.rs` — rtty as a macOS app: the menu bar, a table of titles and `[bind]` actions, each
   item the GPUI action its chord runs (`gpui_action` in `main.rs`), so macOS shows the chord; and
   `applicationShouldTerminate:`, added to GPUI's application delegate at startup, which asks
@@ -121,11 +141,6 @@ terminal engine in `vt/`, holds the terminal state, and
   focused pane's password prompt (`Pane::reads_password`) change; and the global hotkey.
   `app::configure`, which `main.rs`'s `configure` runs at launch and at every reload once the
   keymap is bound, puts their config in effect: the menu bar again, the toggle, the hotkey.
-- `keys.rs` — GPUI keystrokes as rtty-vt's key events, which `rtty_vt::input` encodes (legacy
-  xterm, modifyOtherKeys, the kitty protocol; mouse reports in every encoding too), and what stays
-  rtty's: Cmd chords but a claimed one's (Cmd as kitty's super), and text, which goes through the
-  input handler; paste wrapping and dropped paths escaped for a shell, unit tested (the escaping
-  against sh and zsh themselves).
 - `script.rs` — `--script`, which drives the real window the way a person would and dumps what it
   draws; how rtty is checked against Neovim, Emacs and the rest without a screenshot.
 

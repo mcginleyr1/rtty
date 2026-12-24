@@ -36,6 +36,7 @@ use crate::copy::{self, Effect};
 use crate::editor;
 use crate::glyphs::{self, Seg, Shape};
 use crate::keys;
+use crate::layout::Direction;
 use crate::links::{self, Link, Location, Opening, Target};
 use crate::pane::{Notice, Pane, Trace};
 use crate::progress::{self, Progress};
@@ -46,7 +47,6 @@ use crate::scheme::Scheme;
 use crate::search::{self, Match, Query};
 use crate::selection::{Kind, Point as GridPoint, Selection, Side};
 use crate::title::{self, Title};
-use crate::window::{ClosePane, LastPane, MoveFocus, ResizePane};
 
 actions!(
     rtty,
@@ -63,6 +63,37 @@ actions!(
         CopyMode
     ]
 );
+
+/// Moves the keyboard to the nearest pane that way. `keystroke` is the chord bound to it, which
+/// goes to the pane instead when the pane claimed the keys (`PaneView::claimed_chord`).
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = rtty, no_json)]
+pub struct MoveFocus {
+    pub direction: Direction,
+    pub keystroke: String,
+}
+
+/// Moves the focused pane's nearest divider across that way; claimable as `MoveFocus` is.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = rtty, no_json)]
+pub struct ResizePane {
+    pub direction: Direction,
+    pub keystroke: String,
+}
+
+/// Closes the focused pane; claimable as `MoveFocus` is.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = rtty, no_json)]
+pub struct ClosePane {
+    pub keystroke: String,
+}
+
+/// Moves the keyboard back to the pane the focus came from; claimable as `MoveFocus` is.
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = rtty, no_json)]
+pub struct LastPane {
+    pub keystroke: String,
+}
 
 /// How long a synchronized update (DEC mode 2026) may hold the last frame on screen.
 const SYNC_TIMEOUT: Duration = Duration::from_millis(150);
@@ -137,6 +168,9 @@ pub struct Settings {
     pub launch: Launch,
     /// `graphics`: programs show images with kitty's graphics protocol.
     pub graphics: bool,
+    /// Run, deferred, when the focused pane printed: a password prompt prints as it turns echo
+    /// off.
+    pub on_focused_output: fn(&mut App),
 }
 
 impl Global for Settings {}
@@ -236,6 +270,8 @@ pub struct PaneView {
     /// next prompt (OSC 133;A).
     progress: Option<Progress>,
     stats: Option<FrameStats>,
+    /// It shows another party's program (`mark_foreign`).
+    foreign: bool,
 }
 
 /// A search of the pane's scrollback and screen: the query, its matches top to bottom, and the
@@ -472,9 +508,18 @@ impl PaneView {
             title: Title::default(),
             progress: None,
             stats,
+            foreign: false,
         };
         view.refresh_title();
         view
+    }
+
+    /// Marks the pane as showing another party's program (a remote sandbox's), for good: what it
+    /// writes to the clipboard is dropped, its reads of it go no further, and of its links only
+    /// http and https ones are followed, so a Cmd+click on a path opens nothing. Its `Pane` must be
+    /// attached with `graphics` off too: kitty's protocol reads image files by path, on this machine.
+    pub fn mark_foreign(&mut self) {
+        self.foreign = true;
     }
 
     /// The keyboard came to or left this pane, or the window was activated or deactivated: draw
@@ -755,11 +800,13 @@ impl PaneView {
 
     fn notice(&mut self, notice: Notice, cx: &mut Context<Self>) {
         match notice {
+            Notice::Event(event) if withheld(self.foreign, &event) => {}
             Notice::Output => {
                 self.refresh_search(cx);
                 // A password prompt prints as it turns echo off.
                 if self.focused {
-                    cx.defer(crate::app::refresh_secure_input);
+                    let tell = cx.global::<Settings>().on_focused_output;
+                    cx.defer(tell);
                 }
                 cx.notify()
             }
@@ -1555,6 +1602,9 @@ impl PaneView {
     /// finding the editor (`PaneEvent::Edit`). Under `--script` only the edit goes ahead; the
     /// rest is recorded.
     fn follow(&mut self, target: Target, cx: &mut Context<Self>) {
+        if !followable(self.foreign, &target) {
+            return;
+        }
         let scripted = cx.global::<Settings>().launch.scripted;
         let followed = match target {
             Target::Uri(uri) => {
@@ -2615,6 +2665,23 @@ impl PaneView {
     }
 }
 
+/// Whether a program's `event` is kept from this machine: a `foreign` one's clipboard writes and
+/// reads (OSC 52).
+fn withheld(foreign: bool, event: &Event) -> bool {
+    foreign && matches!(event, Event::Clipboard { .. } | Event::ClipboardRead { .. })
+}
+
+/// Whether a link to `target` may be followed: any for the user's own program; for a `foreign`
+/// one, an http or https URL.
+fn followable(foreign: bool, target: &Target) -> bool {
+    let web = |uri: &str| {
+        uri.split_once(':').is_some_and(|(scheme, _)| {
+            scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
+        })
+    };
+    !foreign || matches!(target, Target::Uri(uri) if web(uri))
+}
+
 /// Shows the file a `file:` URL names in Finder, selected. Never opens it.
 fn reveal_in_finder(uri: &str) {
     if let Some(url) = NSURL::URLWithString(&NSString::from_str(uri)) {
@@ -2792,6 +2859,41 @@ mod tests {
         assert_eq!(autoscroll_lines(-2.5, second), 35.);
         assert_eq!(autoscroll_lines(2., second / 10), -3.);
         assert_eq!(autoscroll_lines(0., second), 0.);
+    }
+
+    #[test]
+    fn only_a_foreign_programs_clipboard_writes_and_reads_are_withheld() {
+        let mut term = rtty_vt::Terminal::new(2, 20, 0);
+        term.advance(b"\x1b]52;c;aGk=\x07\x1b]52;c;?\x07\x07");
+        let events = term.take_events();
+        let held =
+            |foreign| events.iter().map(|event| withheld(foreign, event)).collect::<Vec<_>>();
+        assert!(matches!(
+            events[..],
+            [Event::Clipboard { .. }, Event::ClipboardRead { .. }, Event::Bell]
+        ));
+        assert_eq!(held(true), [true, true, false]);
+        assert_eq!(held(false), [false, false, false]);
+    }
+
+    #[test]
+    fn only_web_links_are_followed_from_a_foreign_program() {
+        let uri = |uri: &str| Target::Uri(uri.into());
+        let file = Target::File(Location { path: "/etc/hosts".into(), line: 1, col: 1 });
+        for web in [uri("http://example.com/a"), uri("HTTPS://example.com")] {
+            assert!(followable(true, &web) && followable(false, &web), "{web:?}");
+        }
+        let local = [
+            uri("file:///etc/hosts"),
+            uri("mailto:a@example.com"),
+            uri("vscode://file/etc/hosts"),
+            uri("https"),
+            file,
+        ];
+        for target in local {
+            assert!(!followable(true, &target), "{target:?}");
+            assert!(followable(false, &target), "{target:?}");
+        }
     }
 
     #[test]

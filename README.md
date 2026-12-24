@@ -140,7 +140,7 @@ this README only summarizes.
 | [docs/tutti.md](docs/tutti.md) | the two front ends for a tutti session, tutti's TUI in an rtty pane, tutti panes, a window that is a session |
 | [docs/scripting.md](docs/scripting.md) | `--script` and its `dump`, `--trace`, `--stats`, `--smoke`, `--bench`, the log |
 | [docs/testing.md](docs/testing.md) | the merge gate, CI, the UI test suite |
-| [docs/internals.md](docs/internals.md) | what each file in `src/` does, the GPUI pin, patched dependencies, licensing |
+| [docs/internals.md](docs/internals.md) | what each file in `src/` and `view/src/` does, the GPUI pin, patched dependencies, licensing |
 | [docs/measurements.md](docs/measurements.md) | throughput, memory and drawing costs |
 | [docs/status.md](docs/status.md) | what works, how it was checked, what is not yet checked on screen, the roadmap |
 | [vt/README.md](vt/README.md) | rtty-vt, the terminal engine: its API, the kitty graphics subset, cell borders, its tests |

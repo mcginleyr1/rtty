@@ -4585,7 +4585,6 @@ dependencies = [
  "futures",
  "global-hotkey",
  "gpui",
- "image",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -4593,6 +4592,25 @@ dependencies = [
  "objc2-user-notifications",
  "portable-pty",
  "raw-window-handle",
+ "regex",
+ "rtty-view",
+ "rtty-vt",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rtty-view"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "global-hotkey",
+ "gpui",
+ "image",
+ "libc",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "portable-pty",
  "regex",
  "rtty-vt",
  "serde",

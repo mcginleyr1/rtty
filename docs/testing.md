@@ -7,12 +7,13 @@ just verify
 ```
 
 A change merges when this passes. It runs `cargo check --all-targets`, `cargo test`,
-`cargo clippy --all-targets -- -D warnings` and `cargo fmt --all --check`, each once, for rtty
-and for [rtty-vt](../vt/README.md), the terminal engine in `vt/`: the two are one Cargo workspace
-with one `Cargo.lock`, and a plain `cargo` command at the root covers both. `-p rtty` or
-`-p rtty-vt` narrows one to a single package.
+`cargo clippy --all-targets -- -D warnings` and `cargo fmt --all --check`, each once, for rtty,
+for [rtty-view](../view/README.md), its pane in `view/`, and for [rtty-vt](../vt/README.md), the
+terminal engine in `vt/`: the three are one Cargo workspace with one `Cargo.lock`, and a plain
+`cargo` command at the root covers them all. `-p rtty`, `-p rtty-view` or `-p rtty-vt` narrows one
+to a single package.
 
-rtty's tests are the unit tests beside the code in `src/`. Some run the system's shells
+rtty's and rtty-view's tests are the unit tests beside the code in `src/` and `view/src/`. Some run the system's shells
 (`/bin/sh`, `/bin/zsh`, `/bin/bash`, `/bin/dash`) in real ptys; none opens a window. rtty-vt's
 are its unit tests and the suites in `vt/tests/`, the differential tests against
 alacritty_terminal among them.

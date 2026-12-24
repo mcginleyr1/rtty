@@ -1,0 +1,32 @@
+[package]
+name = "rtty-view"
+version.workspace = true
+edition = "2024"
+license = "Apache-2.0"
+description = "rtty's pane: a terminal on its pty and the GPUI view that draws it"
+
+[dependencies]
+futures = "0.3"
+# runtime_shaders: compile the Metal shaders at startup, so building needs no
+# offline Metal toolchain (Xcode 26 ships it as a separate download).
+gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
+# `global_hotkey`, through Carbon's RegisterEventHotKey, which needs no Accessibility permission.
+global-hotkey = "0.9"
+# The frames GPUI's images are made of, for kitty graphics; the version gpui uses.
+image = { version = "0.25", default-features = false }
+libc = "0.2"
+# Showing a `file:` link's file in Finder.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSString", "NSURL"] }
+portable-pty = "0.9"
+regex = "1"
+rtty-vt = { path = "../vt" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+# tutti's wire, for the windows that show a tutti session: where its daemon listens, its frames,
+# requests, responses and events, and whether its revision and rtty's work together. To build
+# against a local tutti, patch it in a `.cargo/config.toml`, which git ignores:
+#   [patch."https://github.com/mcginleyr1/tutti"]
+#   tutti-wire = { path = "<a tutti checkout>/crates/tutti-wire" }
+tutti-wire = { git = "https://github.com/mcginleyr1/tutti", rev = "6fb55cfc783fc45af286256417e79dc2f122805e" }

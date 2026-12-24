@@ -728,7 +728,7 @@ mod tests {
         }
         let first_use = thread::spawn(|| {
             thread::sleep(Duration::from_millis(1));
-            crate::notify::bundled()
+            objc2_foundation::NSBundle::mainBundle().bundleIdentifier().is_some()
         });
         let spawners: Vec<_> = (0..4)
             .map(|_| {

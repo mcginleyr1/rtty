@@ -380,7 +380,7 @@ pub fn home() -> Option<PathBuf> {
 }
 
 /// Every key, commented out at its default: what `open-config` starts a config file from.
-pub const TEMPLATE: &str = include_str!("../config.template.toml");
+pub const TEMPLATE: &str = include_str!("../../config.template.toml");
 
 /// Writes `TEMPLATE` to `path`, and the directories it is in, unless a file is there already.
 pub fn create(path: &Path) -> io::Result<()> {

@@ -1,43 +1,21 @@
 mod app;
-mod borders;
 mod cli;
-mod config;
 mod control;
-mod copy;
-mod editor;
-mod glyphs;
 mod ionmac;
-mod keys;
-mod layout;
-mod links;
 mod notify;
-mod pane;
-mod progress;
-mod prompt;
-mod quick;
-mod render;
-mod scheme;
 mod script;
-mod search;
-mod selection;
 mod session;
-mod shell;
 mod tabbar;
-mod title;
-mod tutti;
-mod view;
 mod window;
 
 use std::backtrace::Backtrace;
 use std::cell::Cell;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::ptr::{self, NonNull};
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use std::{iter, mem, slice};
 
@@ -51,18 +29,19 @@ use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags as Flags, NSView}
 use portable_pty::CommandBuilder;
 use rtty_vt::Terminal;
 
+use rtty_view::{LOG, config, editor, layout, links, note, pane, progress, scheme, tutti, view};
+
 use config::{Action, Config, Overrides, ShellIntegration, Theme};
 use control::Response;
 use futures::StreamExt;
 use pane::{Pane, SCROLLBACK, START_SIZE, Trace, shell_command};
 use view::{
-    ClearScrollback, Copy, CopyLastOutput, CopyMode, Find, Launch, NextPrompt, Paste,
-    PreviousPrompt, QuickOpen, QuickSelect, Settings,
+    ClearScrollback, ClosePane, Copy, CopyLastOutput, CopyMode, Find, LastPane, Launch, MoveFocus,
+    NextPrompt, Paste, PreviousPrompt, QuickOpen, QuickSelect, ResizePane, Settings,
 };
 use window::{
-    ClosePane, CloseWindow, KillPane, LastPane, Minimize, MoveFocus, NewTab, NewWindow, NextTab,
-    OpenConfig, PreviousTab, Program, ResizePane, SelectTab, SplitDown, SplitRight, SwapPane,
-    TerminalWindow, ToggleZoom, UndoClose, ZoomWindow,
+    CloseWindow, KillPane, Minimize, NewTab, NewWindow, NextTab, OpenConfig, PreviousTab, Program,
+    SelectTab, SplitDown, SplitRight, SwapPane, TerminalWindow, ToggleZoom, UndoClose, ZoomWindow,
 };
 
 actions!(rtty, [Quit, IncreaseFontSize, DecreaseFontSize, ResetFontSize, ReloadConfig]);
@@ -86,10 +65,6 @@ const USAGE: &str = "usage: rtty [--config FILE] [--font NAME] [--size PT] [--li
 // macOS seq prints 1e+06 past a million without the explicit format.
 const BENCH_COMMAND: &str = "seq -f %.0f 1 2000000";
 
-/// `rtty.log`, beside the socket: when each rtty started and quit, its panes' lives, and panics
-/// with their backtraces. Never what a pane shows or is sent.
-static LOG: OnceLock<PathBuf> = OnceLock::new();
-
 /// The log starts over (keeping the last as `rtty.log.old`) past this size.
 const LOG_LIMIT: u64 = 1 << 20;
 
@@ -97,30 +72,6 @@ const LOG_LIMIT: u64 = 1 << 20;
 /// (IOKit's `NX_DEVICELALTKEYMASK` and `NX_DEVICERALTKEYMASK`).
 pub const LEFT_OPTION: Flags = Flags(0x20);
 pub const RIGHT_OPTION: Flags = Flags(0x40);
-
-/// Appends a line to the log, after the local time and this rtty's pid.
-pub fn note(line: &str) {
-    let Some(path) = LOG.get() else { return };
-    // SAFETY: time and localtime_r only write the struct they are given.
-    let tm = unsafe {
-        let now = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&now, &mut tm);
-        tm
-    };
-    let entry = format!(
-        "{}-{:02}-{:02} {:02}:{:02}:{:02} pid {} {line}\n",
-        tm.tm_year + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday,
-        tm.tm_hour,
-        tm.tm_min,
-        tm.tm_sec,
-        std::process::id()
-    );
-    let file = OpenOptions::new().create(true).append(true).mode(0o600).open(path);
-    let _ = file.and_then(|mut file| file.write_all(entry.as_bytes()));
-}
 
 /// Starts the log in `dir` and has every panic, on any thread, written to it before Rust's own
 /// report on stderr.
@@ -391,6 +342,7 @@ fn settings(loaded: Loaded, launch: Launch, cx: &App) -> Result<Settings, String
         hotkey: config.hotkey,
         clipboard_read: config.clipboard_read.unwrap_or_default(),
         launch,
+        on_focused_output: app::refresh_secure_input,
     })
 }
 

@@ -62,7 +62,9 @@ use crate::scheme::Scheme;
 use crate::session;
 use crate::tabbar::{self, Bar, Hit};
 use crate::tutti::{self, Told};
-use crate::view::{PaneEvent, PaneView, Settings, hsla, metrics};
+use crate::view::{
+    ClosePane, LastPane, MoveFocus, PaneEvent, PaneView, ResizePane, Settings, hsla, metrics,
+};
 
 actions!(
     rtty,
@@ -87,37 +89,6 @@ actions!(
 /// dotfiles set `EDITOR` (a GUI app's environment has none): the editor on the file, else
 /// `open -t`. In the words zsh, bash and fish share.
 const EDIT_CONFIG: &str = r#"test -z "$EDITOR" && exec open -t "$RTTY_CONFIG_FILE"; eval "$EDITOR \"\$RTTY_CONFIG_FILE\"""#;
-
-/// Moves the keyboard to the nearest pane that way. `keystroke` is the chord bound to it, which
-/// goes to the pane instead when the pane claimed the keys (`PaneView::claimed_chord`).
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = rtty, no_json)]
-pub struct MoveFocus {
-    pub direction: Direction,
-    pub keystroke: String,
-}
-
-/// Moves the focused pane's nearest divider across that way; claimable as `MoveFocus` is.
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = rtty, no_json)]
-pub struct ResizePane {
-    pub direction: Direction,
-    pub keystroke: String,
-}
-
-/// Closes the focused pane; claimable as `MoveFocus` is.
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = rtty, no_json)]
-pub struct ClosePane {
-    pub keystroke: String,
-}
-
-/// Moves the keyboard back to the pane the focus came from; claimable as `MoveFocus` is.
-#[derive(Clone, PartialEq, Action)]
-#[action(namespace = rtty, no_json)]
-pub struct LastPane {
-    pub keystroke: String,
-}
 
 /// Trades the focused pane's place with its neighbour that way; the focus stays with it.
 #[derive(Clone, PartialEq, Action)]

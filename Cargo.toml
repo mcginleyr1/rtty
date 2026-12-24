@@ -1,15 +1,19 @@
 [package]
 name = "rtty"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 license = "Apache-2.0"
 description = "A GPU terminal emulator on GPUI and rtty-vt"
 
-# rtty and its engine in vt/ are one workspace: one lock file, one target directory, and a plain
-# `cargo test` that runs both.
+# rtty, its pane in view/ and its engine in vt/ are one workspace: one lock file, one target
+# directory, and a plain `cargo test` that runs all three.
 [workspace]
-members = ["vt"]
-default-members = [".", "vt"]
+members = ["view", "vt"]
+default-members = [".", "view", "vt"]
+
+# rtty's version, which a pane's program reads as `TERM_PROGRAM_VERSION` from rtty-view.
+[workspace.package]
+version = "0.1.0"
 
 [dependencies]
 futures = "0.3"
@@ -18,8 +22,6 @@ futures = "0.3"
 gpui = { version = "=0.2.2", features = ["runtime_shaders"] }
 # `global_hotkey`, through Carbon's RegisterEventHotKey, which needs no Accessibility permission.
 global-hotkey = "0.9"
-# The frames GPUI's images are made of, for kitty graphics; the version gpui uses.
-image = { version = "0.25", default-features = false }
 libc = "0.2"
 # The dock's attention on a bell and its progress badge, macOS notifications (which need rtty in
 # an app bundle), the log's Cmd chords as AppKit hands them over, an Option that is not Alt
@@ -34,16 +36,10 @@ portable-pty = "0.9"
 # The window's NSView, for `--script`'s `nskey`.
 raw-window-handle = "0.6"
 regex = "1"
+rtty-view = { path = "view" }
 rtty-vt = { path = "vt" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = "0.8"
-# tutti's wire, for the windows that show a tutti session: where its daemon listens, its frames,
-# requests, responses and events, and whether its revision and rtty's work together. To build
-# against a local tutti, patch it in a `.cargo/config.toml`, which git ignores:
-#   [patch."https://github.com/mcginleyr1/tutti"]
-#   tutti-wire = { path = "<a tutti checkout>/crates/tutti-wire" }
-tutti-wire = { git = "https://github.com/mcginleyr1/tutti", rev = "6fb55cfc783fc45af286256417e79dc2f122805e" }
 
 # Two of gpui's dependencies at their last releases, each with a line that will become an error in
 # a future Rust: patches/README.md.

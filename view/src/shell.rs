@@ -12,9 +12,9 @@ use std::path::Path;
 use portable_pty::CommandBuilder;
 
 const SCRIPTS: [(&str, &str); 3] = [
-    ("zsh/.zshenv", include_str!("../shell/rtty.zsh")),
-    ("bash/rtty.bash", include_str!("../shell/rtty.bash")),
-    ("fish/fish/vendor_conf.d/rtty.fish", include_str!("../shell/rtty.fish")),
+    ("zsh/.zshenv", include_str!("../../shell/rtty.zsh")),
+    ("bash/rtty.bash", include_str!("../../shell/rtty.bash")),
+    ("fish/fish/vendor_conf.d/rtty.fish", include_str!("../../shell/rtty.fish")),
 ];
 
 /// Writes the scripts into `dir`, each through a rename, so a shell starting meanwhile (in

@@ -122,7 +122,7 @@ let bytes = input::encode_key(&key, term.modes(), term.kitty_keyboard()); // a k
     edge between them, are not carried.
   - A host draws: of the centred strokes two cells put on a shared edge,
     the higher priority, then the wider, then the lower or right-hand
-    cell's (rtty's `src/borders.rs`).
+    cell's (rtty-view's `view/src/borders.rs`).
 - `set_graphics(true)`: kitty's graphics protocol, off by default (APC
   strings are then dropped as they always were, so tutti's daemon is
   unchanged). `vte` drops APC strings, so the engine splits them off the

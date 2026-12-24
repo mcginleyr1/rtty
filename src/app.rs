@@ -585,7 +585,7 @@ fn main_thread() -> MainThreadMarker {
 mod tests {
     use super::*;
     use crate::config::Config;
-    use crate::window::ClosePane;
+    use crate::view::ClosePane;
 
     /// The action the menu bar's item `title` in `menu` runs, with `[bind]` from `source`.
     fn action(source: &str, menu: &str, title: &str) -> Box<dyn gpui::Action> {

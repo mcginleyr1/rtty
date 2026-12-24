@@ -8,10 +8,10 @@ use rtty_vt::{BACKGROUND, CURSOR, FOREGROUND, Rgb};
 use serde::Deserialize;
 
 const BUILT_IN: [&str; 4] = [
-    include_str!("../schemes/onedark-pro.toml"),
-    include_str!("../schemes/one-light.toml"),
-    include_str!("../schemes/solarized-dark.toml"),
-    include_str!("../schemes/solarized-light.toml"),
+    include_str!("../../schemes/onedark-pro.toml"),
+    include_str!("../../schemes/one-light.toml"),
+    include_str!("../../schemes/solarized-dark.toml"),
+    include_str!("../../schemes/solarized-light.toml"),
 ];
 
 /// The palette slots rtty-vt names: 256 indexed colors, then foreground, background and cursor.
@@ -311,7 +311,7 @@ pub fn rgb(value: u32) -> Rgb {
 mod tests {
     use super::*;
 
-    const WEZTERM_FIXTURE: &str = include_str!("../tests/fixtures/onedarkpro_onedark.toml");
+    const WEZTERM_FIXTURE: &str = include_str!("../../tests/fixtures/onedarkpro_onedark.toml");
 
     #[test]
     fn every_built_in_parses_with_source_and_license() {
