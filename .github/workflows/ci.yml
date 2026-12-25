@@ -14,8 +14,16 @@ jobs:
     # at startup, so the build needs no offline Metal compiler.
     runs-on: macos-latest
     timeout-minutes: 60
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: true
     steps:
       - uses: actions/checkout@v7
+      # tutti, whose tutti-wire crate rtty builds against, is private. The secret reads that
+      # repository and nothing else; a pull request from a fork gets no secret and cannot build.
+      - name: Let git read tutti
+        env:
+          TUTTI_READ_TOKEN: ${{ secrets.TUTTI_READ_TOKEN }}
+        run: git config --global url."https://x-access-token:${TUTTI_READ_TOKEN}@github.com/mcginleyr1/tutti".insteadOf "https://github.com/mcginleyr1/tutti"
       - name: Rust stable with clippy and rustfmt
         run: |
           rustup update stable
@@ -24,3 +32,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: brew install just
       - run: just verify
+      # This repository's caches can be read by a fork's pull request: tutti's source stays out.
+      - name: Keep tutti's source out of the cache
+        if: always()
+        run: rm -rf ~/.cargo/git/db/tutti-* ~/.cargo/git/checkouts/tutti-*

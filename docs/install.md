@@ -10,7 +10,8 @@ planned. Needs a Rust toolchain with edition 2024 and Xcode's SDK; the offline M
 **not** needed (see [the GPUI pin](internals.md#the-gpui-pin)).
 
 rtty depends on `tutti-wire`, the crate of tutti's wire, from tutti's repository, pinned by `rev`
-in `view/Cargo.toml`. To build against a local tutti instead, put this in `.cargo/config.toml`, which
+in `view/Cargo.toml`. That repository is private, so git must be able to read it; CI does with the
+secret `TUTTI_READ_TOKEN`, which expires and then has to be replaced. To build against a local tutti instead, put this in `.cargo/config.toml`, which
 git ignores, and do not commit the `Cargo.lock` it changes:
 
 ```toml
