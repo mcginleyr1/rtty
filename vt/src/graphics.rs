@@ -298,7 +298,7 @@ fn features(action: u8, control: &[u8]) -> String {
             b't' => transmits && matches!(value, "f" | "t"),
             b'o' => transmits && value == "z",
             b's' | b'v' | b'S' | b'O' => transmits && set,
-            b'x' | b'y' | b'z' => (places || action == b'd') && set,
+            b'x'..=b'z' => (places || action == b'd') && set,
             b'p' => (places || action == b'd') && set,
             b'w' | b'h' | b'X' | b'Y' | b'c' | b'r' => places && set,
             b'C' | b'U' => places && value == "1",
